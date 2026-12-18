@@ -1,0 +1,18 @@
+{
+  "name": "nomre-axtaris",
+  "version": "1.0.0",
+  "description": "Nömrə Axtarışı - Azerbaijani phone number search",
+  "scripts": {
+    "build": "echo 'Static web app - open web/index.html'",
+    "cap:init": "npx cap init 'Nömrə Axtarışı' com.eminlist.nomreaxtaris --web-dir web",
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android",
+    "android": "npx cap sync android && npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/cli": "^6.0.0"
+  }
+}

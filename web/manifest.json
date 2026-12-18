@@ -1,0 +1,11 @@
+{
+  "name": "Nömrə Axtarışı",
+  "short_name": "Nömrə",
+  "description": "Telefon nömrəsi axtarış proqramı",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fff5f5",
+  "theme_color": "#dc2626",
+  "orientation": "portrait",
+  "icons": []
+}
