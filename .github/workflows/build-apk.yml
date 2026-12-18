@@ -30,18 +30,18 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      # Modern packages only — "tools" package is obsolete and breaks setup-android
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
       - name: Accept Android licenses
         run: |
-          mkdir -p "$ANDROID_SDK_ROOT/licenses" || true
-          echo -e "24333f8a63b6825ea9c5514f07c5093b886c9b4b\n\n" > "$ANDROID_SDK_ROOT/licenses/android-sdk-license" || true
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools" >/dev/null 2>&1 || true
 
       - name: Install npm packages
-        run: npm install --prefer-offline --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Create Android project with Capacitor
         run: |
