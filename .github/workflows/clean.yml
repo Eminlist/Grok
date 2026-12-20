@@ -1,0 +1,42 @@
+name: Clean all workflow runs
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'   # hər 6 saatda
+  workflow_dispatch:
+    inputs:
+      delete_mode:
+        description: 'Silinəcək run-lar'
+        required: true
+        type: choice
+        default: success_only
+        options:
+          - success_only
+          - all_completed
+
+permissions:
+  contents: read
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete old runs across all repos
+        env:
+          GH_TOKEN: ${{ secrets.PAT }}
+          DELETE_MODE: ${{ github.event.inputs.delete_mode || 'success_only' }}
+        run: |
+          gh api --paginate user/repos --jq '.[].full_name' | while read -r REPO; do
+            echo "=== $REPO ==="
+            gh api --paginate "repos/$REPO/actions/runs?per_page=100" \
+              --jq '.workflow_runs[] | select(.status == "completed") | [.id, .conclusion] | @tsv' \
+              | while IFS=$'\t' read -r id conclusion; do
+                  [ -z "$id" ] && continue
+                  if [ "$DELETE_MODE" = "all_completed" ] || [ "$conclusion" = "success" ]; then
+                    gh api -X DELETE "repos/$REPO/actions/runs/$id" \
+                      && echo "Deleted: $id ($conclusion)"
+                  else
+                    echo "Kept: $id ($conclusion)"
+                  fi
+                done
+          done
