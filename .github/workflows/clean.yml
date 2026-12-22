@@ -2,20 +2,23 @@ name: Clean all workflow runs
 
 on:
   schedule:
-    - cron: '0 */6 * * *'   # hər 6 saatda
+    - cron: '23 1 1,11,21 * *'   # every 10 days (1st, 11th, 21st), 05:23 Baku
   workflow_dispatch:
     inputs:
       delete_mode:
-        description: 'Silinəcək run-lar'
+        description: 'Nə silinsin?'
         required: true
         type: choice
-        default: success_only
+        default: son_3_qirmizi_qalsin
         options:
-          - success_only
-          - all_completed
+          - son_3_qirmizi_qalsin
+          - all_hamisini_sil
 
 permissions:
   contents: read
+
+concurrency:
+  group: clean-runs
 
 jobs:
   clean:
@@ -24,19 +27,37 @@ jobs:
       - name: Delete old runs across all repos
         env:
           GH_TOKEN: ${{ secrets.PAT }}
-          DELETE_MODE: ${{ github.event.inputs.delete_mode || 'success_only' }}
+          DELETE_MODE: ${{ github.event.inputs.delete_mode || 'son_3_qirmizi_qalsin' }}
         run: |
-          gh api --paginate user/repos --jq '.[].full_name' | while read -r REPO; do
-            echo "=== $REPO ==="
-            gh api --paginate "repos/$REPO/actions/runs?per_page=100" \
-              --jq '.workflow_runs[] | select(.status == "completed") | [.id, .conclusion] | @tsv' \
-              | while IFS=$'\t' read -r id conclusion; do
-                  [ -z "$id" ] && continue
-                  if [ "$DELETE_MODE" = "all_completed" ] || [ "$conclusion" = "success" ]; then
-                    gh api -X DELETE "repos/$REPO/actions/runs/$id" \
-                      && echo "Deleted: $id ($conclusion)"
-                  else
-                    echo "Kept: $id ($conclusion)"
-                  fi
-                done
-          done
+          set -euo pipefail
+          if [ "$DELETE_MODE" = "all_hamisini_sil" ]; then KEEP=0; else KEEP=3; fi
+          failed=0
+
+          # GitHub turns schedules off in public repos after 60 days without commits; this keeps it on.
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/clean.yml/enable" || failed=1
+
+          gh api --paginate 'user/repos?affiliation=owner&per_page=100' --jq '.[] | select(.archived | not) | .full_name' > repos.txt
+          while read -r REPO; do
+            # Read the full list first (newest first), delete afterwards. Unfinished runs are never touched.
+            if ! gh api --paginate "repos/$REPO/actions/runs?per_page=100" \
+              --jq '.workflow_runs[] | select(.status == "completed") | [.created_at, .id, .conclusion] | @tsv' \
+              | sort -r > runs.txt; then
+              echo "::warning::$REPO: could not read runs"; failed=1; continue
+            fi
+            red=0; deleted=0; kept=0
+            while IFS=$'\t' read -r _ id conclusion; do
+              [ -z "$id" ] && continue
+              case "$conclusion" in
+                failure|timed_out|startup_failure)
+                  red=$((red + 1))
+                  if [ "$red" -le "$KEEP" ]; then kept=$((kept + 1)); continue; fi ;;
+              esac
+              if gh api -X DELETE "repos/$REPO/actions/runs/$id" < /dev/null; then
+                deleted=$((deleted + 1))
+              else
+                echo "::warning::$REPO: run $id was not deleted"; failed=1
+              fi
+            done < runs.txt
+            echo "$REPO: deleted $deleted, kept $kept"
+          done < repos.txt
+          exit "$failed"
