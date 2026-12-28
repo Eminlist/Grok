@@ -26,7 +26,7 @@ jobs:
     steps:
       - name: Delete old runs across all repos
         env:
-          CLEAN_TOKEN: ${{ secrets.PAT }}
+          GH_TOKEN: ${{ secrets.CLEAN_TOKEN }}
           DELETE_MODE: ${{ github.event.inputs.delete_mode || 'son_3_qirmizi_qalsin' }}
         run: |
           set -euo pipefail
